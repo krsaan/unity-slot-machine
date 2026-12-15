@@ -1,0 +1,23 @@
+# Unity generated folders (Unity rebuilds these automatically)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+
+# IDE files
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.DS_Store
+
+# Build logs and installers (the Build/WebGL folder is NOT ignored on purpose: the assignment needs it)
+*.log
+[Bb]uilds/
+*.apk
+*.unitypackage

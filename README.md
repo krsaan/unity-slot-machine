@@ -38,13 +38,27 @@ Then open <http://localhost:8000> in Chrome, Edge or Firefox.
 2. Open `Assets/Scenes/Main.unity` and press **Play**.
 3. Rebuild the WebGL player with **Slot Game > Build WebGL**.
 
+## Controls
+
+| Action | Mouse | Keyboard |
+|---|---|---|
+| Spin | Click the red lever or **SPIN** | Space |
+| Change bet | Arrow buttons in the BET box | Left / Right arrow |
+| Auto-spin on / off | **AUTO** button | A |
+| Music on / off | **MUSIC** button | M |
+| Paytable | **PAYTABLE** button | |
+
 ## Bonus Features
 
 - **Progressive jackpot** - 5% of every bet feeds a pool that 7-7-7 pays out on top of its normal prize.
 - **Cherry-pair bonus** - two cherries on the first two reels return your bet, softening near-misses.
-- **Adjustable bet** with a live balance, win and jackpot display (count-up animation + pulse).
+- **Auto-spin** - keeps spinning until you switch it off, open the paytable or run out of credits.
+- **Win feedback** - the payline glows, the win amount counts up with a pulse, and a jackpot shakes the machine.
+- **Background music and sound effects** - a looping chiptune track plus lever, spin, reel-stop, win and jackpot sounds. Music can be toggled and the choice is remembered.
+- **Best win tracker** - your biggest win is remembered between sessions (browser storage).
+- **Keyboard controls** - everything playable without the mouse.
+- **Adjustable bet** with a live balance, win and jackpot display.
 - **Paytable popup** generated from the game data, so it can never disagree with the real rules.
-- **Procedural sound effects** - lever, spin loop, reel-stop thump, win and jackpot jingles.
 - **Game-over popup** with restart.
 
 ## Thought Process / Approach
@@ -57,7 +71,7 @@ dependency on scenes or animation, and the Views only display what the controlle
 | `Core/` | `Wallet`, `JackpotPool`, `PayoutEvaluator`, `WeightedSymbolPicker`, and the data assets `SymbolData` / `SlotMachineConfig` |
 | `Gameplay/` | `Reel` (animation), `LeverView`, `SlotMachineController` (runs one spin start-to-finish) |
 | `UI/` | `HudView`, `PaytablePopup`, `GameOverPopup` |
-| `Audio/` | `SlotAudio` |
+| `Audio/` | `SlotAudio` (effects + music) |
 | `Editor/` | One-click scene builder and WebGL build script |
 
 **Fair, unpredictable outcomes.** The result of a spin is rolled *before* the reels move, using a
@@ -80,4 +94,4 @@ from the art so the project can be rebuilt from scratch reproducibly.
 
 ## Credits
 
-Art provided with the assignment. Sound effects are synthesised sine/noise tones created for this project.
+Art provided with the assignment. The music loop and sound effects are synthesised for this project (no third-party audio).

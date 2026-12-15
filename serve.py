@@ -1,7 +1,7 @@
 """
 Tiny local web server for the Unity WebGL build.
 
-Usage (from the repo root):   python serve.py
+Usage (from the repo root):   python serve.py   (finds the build folder automatically)
 Then open:                    http://localhost:8000
 
 Why not "python -m http.server"?  If Unity built the game with Brotli/Gzip compression
@@ -14,7 +14,23 @@ import http.server
 import os
 import sys
 
-BUILD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Build", "WebGL")
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def find_build_folder():
+    """Return the folder that holds the WebGL index.html (Build/WebGL, Build/Web, or Build itself)."""
+    candidates = [
+        os.path.join(REPO_ROOT, "Build", "WebGL"),
+        os.path.join(REPO_ROOT, "Build", "Web"),
+        os.path.join(REPO_ROOT, "Build"),
+    ]
+    for folder in candidates:
+        if os.path.isfile(os.path.join(folder, "index.html")):
+            return folder
+    return None
+
+
+BUILD_FOLDER = find_build_folder()
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
 ENCODINGS = {".br": "br", ".gz": "gzip"}
 
@@ -43,8 +59,8 @@ class UnityWebGLHandler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if not os.path.isdir(BUILD_FOLDER):
-        sys.exit(f"Build folder not found: {BUILD_FOLDER}")
+    if BUILD_FOLDER is None:
+        sys.exit("Could not find index.html in Build/WebGL, Build/Web or Build. Build the game first.")
 
     handler = functools.partial(UnityWebGLHandler, directory=BUILD_FOLDER)
     with http.server.ThreadingHTTPServer(("", PORT), handler) as server:

@@ -36,6 +36,9 @@ namespace SlotGame.EditorTools
         private static readonly float[] ReelCentresX = { 283f, 413f, 543f }; // from the left edge of the art
         private const float ReelCentreY = 351f;                              // from the top edge of the art
 
+        private static readonly Vector2 BoxSize = new Vector2(395f, 166f);
+        private static readonly Vector2 SmallBoxSize = new Vector2(192f, 82f);
+
         // ----- Colours -----
         private static readonly Color Gold = new Color(1f, 0.85f, 0.3f);
         private static readonly Color Ice = new Color(0.75f, 0.87f, 1f);
@@ -240,8 +243,13 @@ namespace SlotGame.EditorTools
                 new Vector2(-135f, -12f), new Vector2(76f, 76f));
             Button betUp = CreateSpriteButton("BetUpButton", betBox.Root, "arrow_right", false,
                 new Vector2(135f, -12f), new Vector2(76f, 76f));
-            Button spinButton = CreateBoxButton("SpinButton", root, "SPIN", 72, new Vector2(745f, 30f));
-            Button paytableButton = CreateBoxButton("PaytableButton", root, "PAYTABLE", 48, new Vector2(745f, -170f));
+            Button spinButton = CreateBoxButton("SpinButton", root, "SPIN", 72, new Vector2(745f, 30f), BoxSize);
+            Button paytableButton = CreateBoxButton("PaytableButton", root, "PAYTABLE", 48, new Vector2(745f, -170f), BoxSize);
+
+            // Bonus controls: best win display, auto-spin and music toggles
+            HudBox bestWinBox = CreateHudBox(root, "BestWinBox", "BEST WIN", new Vector2(-745f, -370f));
+            Button autoSpinButton = CreateBoxButton("AutoSpinButton", root, "AUTO: OFF", 28, new Vector2(646f, -370f), SmallBoxSize);
+            Button musicButton = CreateBoxButton("MusicButton", root, "MUSIC: ON", 28, new Vector2(844f, -370f), SmallBoxSize);
 
             // HUD component
             HudView hud = new GameObject("Hud").AddComponent<HudView>();
@@ -256,6 +264,9 @@ namespace SlotGame.EditorTools
             SetReference(hud, "winText", winBox.Value);
             SetReference(hud, "winPulse", pulse);
             SetReference(hud, "winPulseClip", pulseClip);
+            SetReference(hud, "bestWinText", bestWinBox.Value);
+            SetReference(hud, "autoSpinLabel", autoSpinButton.GetComponentInChildren<Text>());
+            SetReference(hud, "musicLabel", musicButton.GetComponentInChildren<Text>());
 
             // Popups (built last so they draw on top)
             PaytablePopup paytable = BuildPaytablePopup(root, paytableRowPrefab);
@@ -278,6 +289,10 @@ namespace SlotGame.EditorTools
             SetReference(controller, "betUpButton", betUp);
             SetReference(controller, "betDownButton", betDown);
             SetReference(controller, "paytableButton", paytableButton);
+            SetReference(controller, "autoSpinButton", autoSpinButton);
+            SetReference(controller, "musicButton", musicButton);
+            SetReference(controller, "winHighlight", machine.Highlight);
+            SetReference(controller, "machineShake", machine.Shake);
 
             // Popups start hidden.
             paytable.gameObject.SetActive(false);
@@ -293,6 +308,8 @@ namespace SlotGame.EditorTools
         {
             public Reel[] Reels;
             public LeverView Lever;
+            public WinHighlight Highlight;
+            public ShakeEffect Shake;
         }
 
         private struct HudBox
@@ -330,6 +347,17 @@ namespace SlotGame.EditorTools
                 reels[i] = reel;
             }
 
+            // Glowing bar over the middle row (the payline). Sits above the reels, below the frame.
+            RectTransform highlightRect = CreateRect("WinHighlight", machineRoot);
+            SetRect(highlightRect, new Vector2(0.5f, 0f),
+                new Vector2((ReelCentresX[1] - MachineWidth / 2f), MachineHeight - ReelCentreY),
+                new Vector2(ReelCentresX[2] - ReelCentresX[0] + ReelSize.x, 104f));
+            Image highlightImage = highlightRect.gameObject.AddComponent<Image>();
+            highlightImage.color = new Color(1f, 0.85f, 0.3f, 0f);
+            highlightImage.raycastTarget = false;
+            WinHighlight winHighlight = highlightRect.gameObject.AddComponent<WinHighlight>();
+            SetReference(winHighlight, "highlight", highlightImage);
+
             CreateMachineLayer("Frame", machineRoot, "machine_frame", fullArt, artCentre);
 
             // Lever sits on top of the frame.
@@ -351,7 +379,9 @@ namespace SlotGame.EditorTools
             SetReference(lever, "leverUp", LoadSprite(UiRoot + "/Machine/lever_up.png"));
             SetReference(lever, "leverDown", LoadSprite(UiRoot + "/Machine/lever_down.png"));
 
-            return new MachineParts { Reels = reels, Lever = lever };
+            ShakeEffect shake = machineRoot.gameObject.AddComponent<ShakeEffect>();
+
+            return new MachineParts { Reels = reels, Lever = lever, Highlight = winHighlight, Shake = shake };
         }
 
         private static Image CreateMachineLayer(string name, Transform parent, string spriteName, Vector2 size, Vector2 position)
@@ -376,10 +406,11 @@ namespace SlotGame.EditorTools
             return new HudBox { Root = box.rectTransform, Title = titleText, Value = valueText };
         }
 
-        private static Button CreateBoxButton(string name, Transform parent, string label, int fontSize, Vector2 position)
+        private static Button CreateBoxButton(string name, Transform parent, string label, int fontSize,
+            Vector2 position, Vector2 size)
         {
             Image image = CreateImage(name, parent, LoadSprite(UiRoot + "/Panels/hud_box.png"),
-                new Vector2(0.5f, 0.5f), position, new Vector2(395f, 166f));
+                new Vector2(0.5f, 0.5f), position, size);
             image.raycastTarget = true;
 
             Button button = image.gameObject.AddComponent<Button>();
@@ -397,7 +428,7 @@ namespace SlotGame.EditorTools
             };
 
             CreateText("Label", image.transform, label, fontSize, Gold, TextAnchor.MiddleCenter,
-                Vector2.zero, new Vector2(340f, 100f));
+                Vector2.zero, new Vector2(size.x - 40f, size.y - 20f));
             return button;
         }
 
@@ -470,11 +501,17 @@ namespace SlotGame.EditorTools
         {
             AudioSource effects = host.GetComponent<AudioSource>();
             AudioSource loop = host.AddComponent<AudioSource>();
+            AudioSource music = host.AddComponent<AudioSource>();
             effects.playOnAwake = false;
             loop.playOnAwake = false;
+            music.playOnAwake = false;
+            music.loop = true;
+            music.volume = 0.35f; // keep the music under the sound effects
 
             SetReference(audio, "effectsSource", effects);
             SetReference(audio, "loopSource", loop);
+            SetReference(audio, "musicSource", music);
+            SetReference(audio, "musicClip", LoadClip("music_loop"));
             SetReference(audio, "leverClip", LoadClip("lever"));
             SetReference(audio, "spinLoopClip", LoadClip("spin_loop"));
             SetReference(audio, "reelStopClip", LoadClip("reel_stop"));

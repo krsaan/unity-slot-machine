@@ -20,6 +20,11 @@ namespace SlotGame.UI
         [SerializeField] private Animation winPulse;
         [SerializeField] private AnimationClip winPulseClip;
 
+        [Header("Bonus Displays")]
+        [SerializeField] private Text bestWinText;
+        [SerializeField] private Text autoSpinLabel;
+        [SerializeField] private Text musicLabel;
+
         private const string DefaultWinTitle = "WIN";
 
         private void Awake()
@@ -34,6 +39,12 @@ namespace SlotGame.UI
         public void SetBet(int value) => betText.text = Format(value);
 
         public void SetJackpot(int value) => jackpotText.text = Format(value);
+
+        public void SetBestWin(int value) => bestWinText.text = Format(value);
+
+        public void SetAutoSpin(bool isOn) => autoSpinLabel.text = isOn ? "AUTO: ON" : "AUTO: OFF";
+
+        public void SetMusic(bool isOn) => musicLabel.text = isOn ? "MUSIC: ON" : "MUSIC: OFF";
 
         public void SetWin(int value)
         {

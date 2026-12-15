@@ -3,6 +3,7 @@ using SlotGame.Audio;
 using SlotGame.Core;
 using SlotGame.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace SlotGame.Gameplay
@@ -12,10 +13,15 @@ namespace SlotGame.Gameplay
     /// and runs one spin from start to finish:
     ///   place bet -> roll outcome -> animate reels -> evaluate -> pay out -> ready again.
     /// Visuals live in the View classes; rules live in the Core classes.
+    ///
+    /// Keyboard: Space = spin, Left/Right = bet, A = auto-spin, M = music.
     /// </summary>
     public class SlotMachineController : MonoBehaviour
     {
         private enum State { Idle, Spinning, Blocked }
+
+        private const float AutoSpinDelaySeconds = 0.6f;
+        private const float WinFlashSeconds = 1.6f;
 
         [Header("Data")]
         [SerializeField] private SlotMachineConfig config;
@@ -34,11 +40,19 @@ namespace SlotGame.Gameplay
         [SerializeField] private Button betDownButton;
         [SerializeField] private Button paytableButton;
 
+        [Header("Bonus Features")]
+        [SerializeField] private Button autoSpinButton;
+        [SerializeField] private Button musicButton;
+        [SerializeField] private WinHighlight winHighlight;
+        [SerializeField] private ShakeEffect machineShake;
+
         private Wallet wallet;
         private JackpotPool jackpot;
         private WeightedSymbolPicker picker;
         private PayoutEvaluator evaluator;
         private State state = State.Idle;
+        private bool autoSpinOn;
+        private int bestWin;
 
         private void Awake()
         {
@@ -65,22 +79,40 @@ namespace SlotGame.Gameplay
             betUpButton.onClick.AddListener(() => ChangeBet(true));
             betDownButton.onClick.AddListener(() => ChangeBet(false));
             paytableButton.onClick.AddListener(OpenPaytable);
+            autoSpinButton.onClick.AddListener(ToggleAutoSpin);
+            musicButton.onClick.AddListener(ToggleMusic);
         }
 
         private void Start()
         {
             paytablePopup.Initialise(config);
+            bestWin = PlayerProgress.BestWin;
+
             hud.SetBalance(wallet.Balance);
             hud.SetBet(wallet.Bet);
             hud.SetJackpot(jackpot.Amount);
             hud.SetWin(0);
+            hud.SetBestWin(bestWin);
+            hud.SetAutoSpin(false);
+            hud.SetMusic(slotAudio.MusicEnabled);
             RefreshInteractivity();
+        }
+
+        private void Update()
+        {
+            if (KeyboardShortcuts.WasPressed(ShortcutKey.Spin)) RequestSpin();
+            if (KeyboardShortcuts.WasPressed(ShortcutKey.BetUp)) ChangeBet(true);
+            if (KeyboardShortcuts.WasPressed(ShortcutKey.BetDown)) ChangeBet(false);
+            if (KeyboardShortcuts.WasPressed(ShortcutKey.ToggleAuto)) ToggleAutoSpin();
+            if (KeyboardShortcuts.WasPressed(ShortcutKey.ToggleMusic)) ToggleMusic();
         }
 
         // ---------- Player actions ----------
 
         private void RequestSpin()
         {
+            ClearUiSelection();
+
             if (state != State.Idle || wallet.Balance < wallet.Bet)
                 return;
 
@@ -89,6 +121,8 @@ namespace SlotGame.Gameplay
 
         private void ChangeBet(bool increase)
         {
+            ClearUiSelection();
+
             if (state != State.Idle)
                 return;
 
@@ -100,10 +134,13 @@ namespace SlotGame.Gameplay
 
         private void OpenPaytable()
         {
+            ClearUiSelection();
+
             if (state != State.Idle)
                 return;
 
             slotAudio.PlayClick();
+            SetAutoSpin(false);
             state = State.Blocked;
             RefreshInteractivity();
             paytablePopup.Show(() =>
@@ -113,10 +150,50 @@ namespace SlotGame.Gameplay
             });
         }
 
+        private void ToggleAutoSpin()
+        {
+            ClearUiSelection();
+
+            if (state == State.Blocked)
+                return;
+
+            slotAudio.PlayClick();
+            SetAutoSpin(!autoSpinOn);
+
+            if (autoSpinOn && state == State.Idle)
+                RequestSpin();
+        }
+
+        private void ToggleMusic()
+        {
+            ClearUiSelection();
+
+            bool musicOn = !slotAudio.MusicEnabled;
+            slotAudio.SetMusicEnabled(musicOn);
+            slotAudio.PlayClick();
+            hud.SetMusic(musicOn);
+        }
+
+        private void SetAutoSpin(bool isOn)
+        {
+            autoSpinOn = isOn;
+            hud.SetAutoSpin(isOn);
+        }
+
         private void OnBetChanged(int bet)
         {
             hud.SetBet(bet);
             RefreshInteractivity();
+        }
+
+        /// <summary>
+        /// A clicked UI button stays "selected" and would also react to the Space key.
+        /// Clearing the selection keeps Space meaning "spin" only.
+        /// </summary>
+        private static void ClearUiSelection()
+        {
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
         }
 
         // ---------- One full spin ----------
@@ -157,6 +234,15 @@ namespace SlotGame.Gameplay
             // 4. Ready for the next spin, or game over.
             wallet.ClampBetToBalance();
             FinishSpin();
+
+            // 5. Auto-spin: take another turn after a short pause.
+            if (autoSpinOn && state == State.Idle)
+            {
+                yield return new WaitForSeconds(AutoSpinDelaySeconds);
+
+                if (autoSpinOn && state == State.Idle)
+                    RequestSpin();
+            }
         }
 
         private ReelStop[] RollOutcome()
@@ -185,11 +271,14 @@ namespace SlotGame.Gameplay
                 yield break;
 
             wallet.Credit(result.Payout);
+            RecordBestWin(result.Payout);
+            winHighlight.Flash(WinFlashSeconds);
 
             if (result.Type == WinType.Jackpot)
             {
                 jackpot.Reset();
                 slotAudio.PlayJackpot();
+                machineShake.Play(0.8f, 10f);
             }
             else
             {
@@ -197,6 +286,16 @@ namespace SlotGame.Gameplay
             }
 
             yield return hud.PlayWin(result.Payout, result.Type);
+        }
+
+        private void RecordBestWin(int payout)
+        {
+            if (payout <= bestWin)
+                return;
+
+            bestWin = payout;
+            PlayerProgress.BestWin = bestWin;
+            hud.SetBestWin(bestWin);
         }
 
         private bool AllReelsStopped()
@@ -214,6 +313,7 @@ namespace SlotGame.Gameplay
         {
             if (wallet.IsBroke)
             {
+                SetAutoSpin(false);
                 state = State.Blocked;
                 RefreshInteractivity();
                 gameOverPopup.Show(RestartGame);
@@ -242,6 +342,7 @@ namespace SlotGame.Gameplay
             betUpButton.interactable = idle && wallet.CanIncreaseBet;
             betDownButton.interactable = idle && wallet.CanDecreaseBet;
             paytableButton.interactable = idle;
+            autoSpinButton.interactable = state != State.Blocked; // can still be switched off mid-spin
         }
     }
 }

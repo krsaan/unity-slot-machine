@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -23,8 +24,9 @@ namespace SlotGame.EditorTools
                 .Select(scene => scene.path)
                 .ToArray();
 
-            // Compression off = the build runs from any plain web server (and GitHub Pages) with no extra headers.
+            // Compression off = the build runs from any plain web server with no extra headers.
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
 
             BuildPlayerOptions options = new BuildPlayerOptions
             {
@@ -40,6 +42,12 @@ namespace SlotGame.EditorTools
             Debug.Log(succeeded
                 ? $"WebGL build finished: {OutputFolder} ({report.summary.totalSize / (1024 * 1024)} MB)"
                 : $"WebGL build FAILED: {report.summary.result}");
+
+            // Some Unity versions ignore the setting above (for example when a build profile overrides it).
+            // Warn loudly if compressed files were produced, so it is noticed before committing.
+            if (succeeded && Directory.GetFiles(OutputFolder, "*.br", SearchOption.AllDirectories).Length > 0)
+                Debug.LogWarning("The build contains .br (Brotli) files. Run 'python serve.py' from the repo root to test it, " +
+                                 "or turn compression off in the Web build settings and rebuild.");
 
             // In CLI mode, tell the shell whether it worked (0 = success).
             if (Application.isBatchMode)

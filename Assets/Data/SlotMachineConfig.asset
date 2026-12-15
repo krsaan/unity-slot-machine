@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fd56494ae6828643815b3c1b889a17e, type: 3}
+  m_Name: SlotMachineConfig
+  m_EditorClassIdentifier: Assembly-CSharp::SlotGame.Core.SlotMachineConfig
+  symbols:
+  - {fileID: 11400000, guid: 1d81796a70565894dbe6ac5521899bfe, type: 2}
+  - {fileID: 11400000, guid: c8926571cc987da4ab03dc6b34c16d55, type: 2}
+  - {fileID: 11400000, guid: 0ad6f4b4d1bbff64e8fd1c4d76775285, type: 2}
+  - {fileID: 11400000, guid: fa65d5799e25c6b42aed00e282a8e500, type: 2}
+  jackpotSymbol: {fileID: 11400000, guid: 1d81796a70565894dbe6ac5521899bfe, type: 2}
+  consolationSymbol: {fileID: 11400000, guid: fa65d5799e25c6b42aed00e282a8e500, type: 2}
+  startingBalance: 1000
+  betOptions: 0a000000190000003200000064000000i
+  consolationMultiplier: 1
+  jackpotSeed: 500
+  jackpotContributionPercent: 5
+  spinSpeed: 16
+  spinUpSeconds: 0.25
+  minSpinSeconds: 1
+  reelStopDelay: 0.45
+  slowDownSymbols: 3
